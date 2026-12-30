@@ -24,7 +24,7 @@ where  p  is the Minkowski norm power (default 2, i.e. Euclidean) and
 λ  controls the sigmoid steepness.
 
 Author : Jacobi Analytics Module
-License: Proprietary — AegisAgent
+License: MIT (see LICENSE)
 """
 
 from __future__ import annotations

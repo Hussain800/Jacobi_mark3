@@ -42,12 +42,12 @@ and receipts**, whether you are being charged for *who you are*.
   - [Topology classification](#topology-classification)
   - [Site extractors & travel pre-flight](#site-extractors--travel-pre-flight)
 - [🧮 The mathematics](#-the-mathematics)
-  - [1. The price gradient — a discrete Jacobian](#1-the-price-gradient--a-discrete-jacobian)
+  - [1. The price gradient — a discrete group-mean vector](#1-the-price-gradient--a-discrete-group-mean-vector)
   - [2. Significance — Welch's *t*-test](#2-significance--welchs-t-test)
   - [3. The robust baseline — trimmed median & MAD](#3-the-robust-baseline--trimmed-median--mad)
   - [4. Inequality — the Gini coefficient](#4-inequality--the-gini-coefficient)
   - [5. Monotonic structure — Spearman's ρ](#5-monotonic-structure--spearmans-ρ)
-  - [6. The sensitivity matrix — the literal Jacobian view](#6-the-sensitivity-matrix--the-literal-jacobian-view)
+  - [6. The sensitivity matrix — single-output group-mean vector](#6-the-sensitivity-matrix--single-output-group-mean-vector)
   - [7. Aggregate magnitude — the Minkowski *p*-norm](#7-aggregate-magnitude--the-minkowski-p-norm)
   - [8. The Price Exploitation Index (PEI)](#8-the-price-exploitation-index-pei)
   - [9. The attribution gate — why JACOBI never cries wolf](#9-the-attribution-gate--why-jacobi-never-cries-wolf)
@@ -85,7 +85,7 @@ pipeline that asks one disciplined question:
 > the variation just noise?*
 
 The output is an **evidence-grade report**: a pricing-topology verdict, a 0–100
-**Price Exploitation Index**, the **Jacobian sensitivity matrix**, the exact price
+**Price Exploitation Index**, the **sensitivity matrix** (group-mean price-response vector), the exact price
 each identity saw, the on-page currency and raw text used as proof, and a
 downloadable research-style PDF. Crucially, JACOBI is built to **never cry wolf** —
 it refuses to claim discrimination from thin samples or from price spread that no
@@ -153,7 +153,7 @@ p = f(\mathbf{x}), \qquad
 \mathbf{x} = (x_{\text{geo}},\, x_{\text{device}},\, x_{\text{cookie}},\, x_{\text{referrer}},\, x_{\text{lang}})
 $$
 
-The product's whole job is to estimate the **price row of the Jacobian** —
+The product's whole job is to estimate this **single-output sensitivity matrix** (a 1-row discrete group-mean vector for price) —
 
 $$
 J = \left[\; \frac{\partial p}{\partial x_{\text{geo}}},\;
@@ -178,8 +178,8 @@ derivative. The name is the method.
 - **Bounded latency** — adaptive per-site timeouts and a global wall-clock deadline
   keep scans inside a predictable window and finalise partial results gracefully.
 - **Math Engine v2** — robust statistics (trimmed median, MAD, Gini, Spearman), the
-  **Jacobian sensitivity matrix**, and an **attribution-gated Price Exploitation
-  Index** (PEI ∈ [0, 100]). Surfaced in the UI as the *Jacobian Matrix View* and in
+  **sensitivity matrix** (single-output group-mean vector), and an **attribution-gated Price Exploitation
+  Index** (PEI ∈ [0, 100]). Surfaced in the UI as the sensitivity matrix view and in
   the PDF, with a runtime kill-switch.
 - **Site-aware extraction** — a dedicated Booking.com/travel parser reads prices
   from embedded rate JSON, with a generic parser fallback for everything else.
@@ -311,10 +311,10 @@ silently invents them: a dateless travel URL is caught by a **pre-flight gate**
 > additive, fail-soft, and can be disabled at runtime with `MATH_ENGINE_V2=0`. It
 > turns severity into a **score**, but it can **never** override the verdict gate.
 
-### 1. The price gradient — a discrete Jacobian
+### 1. The price gradient — a discrete group-mean vector
 
 For a controlled variable $x_k$ observed at a "high" state and a "low"/baseline
-state, JACOBI estimates the partial derivative by **finite difference**. Working in
+state, JACOBI estimates the price response by **finite difference** of group means. Working in
 relative terms (absolute price scale varies wildly by product), the gradient
 component is the percentage price move attributable to flipping only $x_k$:
 
@@ -326,7 +326,7 @@ $$
 
 where $\bar p_k^{+},\bar p_k^{-}$ are the mean prices of the high/low groups for
 axis $k$ and $B$ is the robust baseline (§3). The vector $J=[\,J_1,\dots,J_n\,]$ is
-the price row of the Jacobian.
+the single-output sensitivity vector (a 1-row discrete group-mean vector).
 
 ### 2. Significance — Welch's *t*-test
 
@@ -401,18 +401,20 @@ $$
 To avoid rank-correlation theatre, $\rho_s$ is only computed when there are **≥ 3
 distinct ordered tiers with ≥ 3 samples**; otherwise it contributes 0.
 
-### 6. The sensitivity matrix — the literal Jacobian view
+### 6. The sensitivity matrix — single-output group-mean vector
 
-`build_sensitivity_matrix` assembles the price row of the Jacobian as an auditable
+`build_sensitivity_matrix` assembles the single-output sensitivity matrix (the
+group-mean price vector across controlled axes) as an auditable
 table — one row per controlled gradient plus each controlled language pair — with,
 for every axis: the signed delta (USD and %), the *t*-statistic, the robust effect
 size, the sample size $n$, a significance flag, and a confidence label. This is
-rendered as the **Jacobian Matrix View** in the cockpit and in the PDF appendix.
+rendered as the sensitivity matrix view in the cockpit and in the PDF appendix.
 Its significant components form the vector $J_{\text{sig}}$.
 
-> It is honestly declared as a **single-output** Jacobian (the price row). Multi-
-> output rows (fees, availability, ranking) are a roadmap item — the artifact never
-> over-claims to be a full multi-output Jacobian.
+> It is honestly declared as a **single-output** sensitivity matrix (price row
+> only, per `math_engine.py`). Multi-output rows (fees, availability, ranking)
+> are a roadmap item — the artifact never over-claims to be a full multi-output
+> Jacobian.
 
 ### 7. Aggregate magnitude — the Minkowski *p*-norm
 
@@ -445,7 +447,7 @@ $$
 
 | Parameter | Symbol | Default | Env override |
 | :--- | :---: | :---: | :--- |
-| Jacobian weight | $\alpha$ | 1.00 | `PEI_ALPHA` |
+| Sensitivity vector weight | $\alpha$ | 1.00 | `PEI_ALPHA` |
 | Gini weight | $\beta$ | 0.35 | `PEI_BETA` |
 | MAD weight | $\gamma$ | 0.25 | `PEI_GAMMA` |
 | Spearman weight | $\delta$ | 0.15 | `PEI_DELTA` |
@@ -540,7 +542,7 @@ flowchart TB
         Phase1 -->|divergent| Phase2["Phase 2 — full matrix"]
         Phase2 --> Extract["Site extractor → generic fallback"]
         Extract --> Stats["Gradients · Welch t · coverage gate · topology"]
-        Stats --> MathV2["Math Engine v2<br/>Jacobian matrix · PEI"]
+        Stats --> MathV2["Math Engine v2<br/>Sensitivity matrix · PEI"]
         MathV2 --> Final
     end
 
@@ -593,7 +595,7 @@ limiting, and dependency upgrades (`starlette`, `python-dotenv`, `mcp`, Next.js)
 | :--- | :--- |
 | **Frontend** | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS, Zustand, Framer Motion, Recharts, Three.js, Lucide |
 | **Backend** | Python 3.11, FastAPI, Uvicorn, httpx (async), Pydantic v2 |
-| **Math engine** | NumPy — robust statistics, Jacobian sensitivity matrix, attribution-gated PEI |
+| **Math engine** | NumPy — robust statistics, single-output sensitivity matrix (group-mean vector), attribution-gated PEI |
 | **Extraction** | BeautifulSoup4, lxml, site-specific extractor registry |
 | **Reporting** | ReportLab (server-side PDF), jsPDF (client) |
 | **Data egress** | Bright Data Web Unlocker (residential / datacenter / mobile) |
@@ -727,29 +729,26 @@ curl https://jacobi-mark3.onrender.com/api/result/<session_id>
 
 ## 🧪 Testing
 
-The backend ships a comprehensive `pytest` suite. Run the command below for the
-current count; the verified local run in this mission passed all collected tests
-with only environment-gated skips. The suite covers the probe engine, the coverage gate, topology classification, the Booking
+The backend ships a `pytest` suite (`344` collected tests across 36 test modules;
+`342 passed, 2 skipped` locally where the skips require live Supabase credentials).
+The suite covers the probe engine, the coverage gate, topology classification, the Booking
 extractor and its regional fixtures, the dateless pre-flight gate, currency
 normalisation, **Math Engine v2** (the attribution gate, trimmed median, sensitivity
 matrix, and PEI), PDF export, and the API surface.
 
 ```bash
 cd backend
-pytest tests/ -q
+python -m pytest tests/ -q
 ```
 
-The frontend is type-checked and built as part of CI:
+The frontend is type-checked, unit-tested (`17 passed`), and built as part of CI:
 
 ```bash
 cd frontend
 npx tsc --noEmit     # type safety
+npm run test:unit    # 17 unit tests
 npm run build        # production build
 ```
-
-> [!NOTE]
-> Run the suite against `backend/tests/` specifically — a couple of legacy
-> ad-hoc scripts live at the backend root and are not part of the maintained suite.
 
 ## Deployment
 
@@ -818,7 +817,7 @@ Jacobi_mark3/
     │   ├── chat/              #   probe cockpit
     │   ├── history/  leaderboard/  pricing/  share/
     │   └── api/[...path]/     #   proxy to the backend origin
-    ├── components/            # Cockpit, Jacobian Matrix View, design system
+    ├── components/            # Cockpit, Sensitivity Matrix View, design system
     └── package.json
 ```
 
@@ -846,10 +845,10 @@ These are enforced in code and tests, not just aspirations:
 - [x] Booking.com / travel extractor + dateless pre-flight gate
 - [x] Native-currency evidence + research-grade PDF export
 - [x] Supabase auth, history, leaderboard
-- [x] **Math Engine v2** — robust stats, Jacobian sensitivity matrix, attribution-gated PEI
+- [x] **Math Engine v2** — robust stats, sensitivity matrix (group-mean vector), attribution-gated PEI
 - [ ] **Pro 50 GA** — upgrade host, re-benchmark to P95 ≤ 100 s, flip `PRO50_BETA` (see TODO)
 - [ ] Owner-checks on result/export endpoints + per-IP rate limiting
-- [ ] Multi-output Jacobian rows (fees, availability, ranking)
+- [ ] Multi-output sensitivity rows (fees, availability, ranking)
 - [ ] Additional site extractors (more OTAs, marketplaces)
 - [ ] Scheduled re-scans with change alerting
 - [ ] Public, documented REST API with API keys

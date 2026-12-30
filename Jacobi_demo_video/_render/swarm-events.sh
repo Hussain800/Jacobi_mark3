@@ -6,7 +6,7 @@
 #
 # Stays selective: one line per real event, never raw output.
 
-cd "C:/Hussain new/JACOBI CLEAN/Jacobi/Jacobi_demo_video/_render" || exit 1
+cd "$(dirname "$0")" || exit 1
 
 declare -A SEEN_FILES
 declare -A SEEN_SIZE
